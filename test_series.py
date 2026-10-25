@@ -1,15 +1,31 @@
 from http import HTTPStatus
 
 import allure
+import pytest
 
 from config.api_config import BASE_URL
 from helpers.file_helpers import load_yaml
 from jsonschema import validate
 from deepdiff import DeepDiff
 
+from helpers.template_responses import template_response_0, template_response_1, template_response_3
+
+
 @allure.suite('Тесты на сервис с сериалами')
 class TestMySeries:
     @allure.title('Тест на получение списка сериалов')
+    @pytest.mark.parametrize('add_and_delete_rows_db',
+                             [
+                                 ('series_0_row.sql', template_response_0),
+                                 ('series_1_row.sql', template_response_1),
+                                 ('series_3_rows.sql', template_response_3)
+                             ],
+                             indirect = True,
+                             ids = [
+                                 '0 сериалов',
+                                 '1 сериал',
+                                 '3 сериала'
+                             ])
     def test_get_series(self, api_session, add_and_delete_rows_db):
 
         with allure.step('Отправка GET-запроса на получение списка сериалов'):
@@ -21,55 +37,82 @@ class TestMySeries:
 
         body = response.json()
 
+        row_count, expected_response = add_and_delete_rows_db
+
+        with allure.step('Проверка на предмет совпадения количества строк с тем, что вернула фикстура'):
+            assert len(body) == row_count
+
         with allure.step('Чтение и парсинг yaml-файла'):
             template = load_yaml("list_series.yml")
 
         with allure.step('Проверка соответствия ответа схеме'):
             validate(body, template)
 
-        template_response =  [
-                {
-                    "id": 123,
-                    "name": "Постучись в мою дверь",
-                    "photo": "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-ott/224348/2a00000198527c432d24223c63cd4e2ab000/600x900",
-                    "rating": 10,
-                    "status": "watching",
-                    "review": "пересмотрела на 10 раз"
-                },
-                {
-                    "id": 123,
-                    "name": "Клюквенный щербет",
-                    "photo": "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-ott/18164279/50b3ce82-b167-4db5-af00-e38c6434123e/600x900",
-                    "rating": 8,
-                    "status": "watched",
-                    "review": "ну затянули конечно"
-                },
-                {
-                    "id": 123,
-                    "name": "Овчарка",
-                    "photo": "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-ott/18701600/8ce01147-0a5d-47b2-b219-d3a5335c033b/600x900",
-                    "rating": 9,
-                    "status": "will_watch",
-                    "review": "посмотрим"
-                },
-                {
-                    "id": 123,
-                    "name": "Чудо",
-                    "photo": "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-ott/2385704/2a000001a04a2f195b659b7da0debe2f0fca/600x900",
-                    "rating": 7,
-                    "status": "watching",
-                    "review": "ну не особо глубоко"
-                }
-            ]
-
         with allure.step('Проверка корректности значений тела'):
             compare = DeepDiff(
-                template_response, body,
+                expected_response, body,
                 exclude_regex_paths=[
                     r"root\[\d+\]\['id'\]"
                 ]
             )
             assert not compare, compare
+
+    @allure.title('Тест на изменение информации по сериалу')
+    @pytest.mark.parametrize('param, value',
+                             [('name', 'Человек-капибара'),
+                              ('photo', 'https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/10893610/f3a6739d-177e-462b-b0e3-fa4afbf70486/600x900'),
+                              ('rating', 1),
+                              ('status', 'watching'),
+                              ('review', 'отлично')],
+                             ids=['Изменение названия',
+                                  'Изменение картинки',
+                                  'Изменение рейтинга',
+                                  'Изменение статуса',
+                                  'Изменение ревью'
+                                  ])
+    def test_change_serial_information(self, api_session, add_and_delete_one_row_db, param, value):
+
+        with allure.step('Получение id добавленного сериала'):
+            id = add_and_delete_one_row_db
+
+        with allure.step('Отправка GET-запроса на получение информации о добавленном сериале'):
+            response = api_session.get(
+                BASE_URL + 'series/' + str(id),
+            )
+
+        with allure.step('Проверка кода ответа'):
+            assert response.status_code == HTTPStatus.OK
+
+        body = response.json()
+        body[param] = value
+
+        with allure.step('Отправка PUT-запроса на обновление значения поля сериала'):
+            response = api_session.put(
+                BASE_URL + 'series/' + str(id),
+                json=body
+            )
+
+        with allure.step('Проверка кода ответа'):
+            assert response.status_code == HTTPStatus.OK
+
+        with allure.step('Отправка GET-запроса на получение информации об измененном сериале'):
+            response = api_session.get(
+                BASE_URL + 'series/' + str(id),
+            )
+
+        with allure.step('Проверка кода ответа'):
+            assert response.status_code == HTTPStatus.OK
+
+        new_body = response.json()
+
+        with allure.step('Проверка того, что поле в ответе действительно изменилось'):
+            assert new_body[param] == value
+
+
+
+
+
+
 
 
 
