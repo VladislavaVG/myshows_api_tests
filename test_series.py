@@ -1,7 +1,9 @@
 from http import HTTPStatus
 
 import allure
+import psycopg
 import pytest
+from psycopg.rows import dict_row
 
 from config.api_config import BASE_URL
 from helpers.file_helpers import load_yaml
@@ -10,6 +12,13 @@ from deepdiff import DeepDiff
 
 from helpers.template_responses import template_response_0, template_response_1, template_response_3
 
+conn_params = {
+        'dbname': 'my-shows-rating',
+        'user': 'postgres',
+        'password': '123456',
+        'host': 'localhost',
+        'port': '5432'
+    }
 
 @allure.suite('Тесты на сервис с сериалами')
 class TestMySeries:
@@ -94,6 +103,20 @@ class TestMySeries:
 
         with allure.step('Проверка кода ответа'):
             assert response.status_code == HTTPStatus.OK
+
+        with allure.step('Получение из БД информации об измененном сериале'):
+            with psycopg.connect(**conn_params, row_factory=dict_row) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("""
+                        SELECT *
+                        FROM series
+                        WHERE id = %s
+                        """, (id,)
+                    )
+                    result = cur.fetchone()
+
+        with allure.step('Проверка того, что поле в БД действительно поменялось'):
+            assert result[param] == value
 
         with allure.step('Отправка GET-запроса на получение информации об измененном сериале'):
             response = api_session.get(

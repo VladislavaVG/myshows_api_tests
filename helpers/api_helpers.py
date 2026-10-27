@@ -1,6 +1,5 @@
 import json
 from http import HTTPStatus
-from pickle import FALSE
 
 import allure
 from requests import Session
