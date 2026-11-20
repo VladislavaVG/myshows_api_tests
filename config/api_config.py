@@ -1,1 +1,1 @@
-BASE_URL = 'http://localhost/api/v1/'
+BASE_URL = 'http://msr-backend:8000/api/v1/'
