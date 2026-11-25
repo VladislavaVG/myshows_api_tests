@@ -16,7 +16,7 @@ conn_params = {
         'dbname': 'my-shows-rating',
         'user': 'postgres',
         'password': '123456',
-        'host': 'localhost',
+        'host': 'msr-db',
         'port': '5432'
     }
 

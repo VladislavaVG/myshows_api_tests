@@ -27,7 +27,7 @@ def add_and_delete_rows_db(request):
         'dbname': 'my-shows-rating',
         'user': 'postgres',
         'password': '123456',
-        'host': 'localhost',
+        'host': 'msr-db',
         'port': '5432'
     }
 
@@ -65,7 +65,7 @@ def add_and_delete_one_row_db():
         'dbname': 'my-shows-rating',
         'user': 'postgres',
         'password': '123456',
-        'host': 'localhost',
+        'host': 'msr-db',
         'port': '5432'
     }
 
